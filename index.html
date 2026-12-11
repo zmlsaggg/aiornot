@@ -23,48 +23,26 @@ textarea{width:100%;height:370px;resize:vertical;display:block;padding:18px;bord
 <main class="shell">
 <section class="hero"><div class="eyebrow"><i></i> Code signal intelligence</div><h1>Human craft.<br><em>Machine patterns?</em></h1><p class="lead">A second pair of eyes for your code. Scan stylistic signals, inspect what triggered them, and keep the source exactly where it belongs — on your device.</p><div class="hero-foot"><span>100% local processing</span><span>No API key</span><span>Explainable signals</span></div></section>
 <section class="workspace">
-<div class="glass editor"><div class="panel-head"><span class="panel-label">01 / Source input</span><span class="dots"><i></i><i></i><i></i></span></div><textarea id="code" spellcheck="false" aria-label="Source code" placeholder="// Paste a code snippet here&#10;// JavaScript, Python, TypeScript, Go..."></textarea><div class="editor-bottom"><span id="count">0 lines · 0 characters</span><span>LOCAL BUFFER</span></div><div class="actions"><button class="primary" id="run">Analyze source <span aria-hidden="true">↗</span></button><button class="ghost" id="sample">Try sample</button><button class="ghost" id="clear">Clear</button></div></div>
-<aside class="glass result" aria-live="polite"><div class="result-top"><span class="panel-label">02 / Signal report</span><span class="panel-hint">HEURISTIC ENGINE</span></div><div class="score-wrap"><span class="score" id="score">—</span><span class="outof">/ 100</span></div><div class="score-caption">AI-like pattern score · not a probability</div><div class="meter"><span id="bar"></span></div><div class="verdict" id="status">Ready when you are</div><p class="summary" id="summary">Add a snippet to reveal its stylistic signals. Nothing is sent to a server.</p><div class="signals-title"><span>Detected signals</span><span id="signalCount">—</span></div><div id="signals" class="empty">Your report will appear here.</div></aside>
+<div class="glass editor"><div class="panel-head"><span class="panel-label">01 / Source input</span><span class="dots"><i></i><i></i><i></i></span></div><textarea id="code" maxlength="100000" spellcheck="false aria-label="Source code" placeholder="// Paste a code snippet here&#10;// JavaScript, Python, TypeScript, Go..."></textarea><div class="editor-bottom"><span id="count">0 lines · 0 characters</span><span>LOCAL BUFFER</span></div><div class="actions"><button class="primary" id="run">Analyze source <span aria-hidden="true">↗</span></button><button class="ghost" id="sample">Try sample</button><button class="ghost" id="clear">Clear</button><button class="ghost" id="upload">Open file</button><button class="ghost" id="export" disabled>Export report</button><input id="file" type="file" accept=".js,.jsx,.ts,.tsx,.py,.go,.rs,.java,.c,.h,.cpp,.cs,.php,.rb,.swift,.kt,.txt" hidden></div></div>
+<aside class="glass result" aria-live="polite"><div class="result-top"><span class="panel-label">02 / Signal report</span><span class="panel-hint" id="quality">EXPLAINABLE SCAN</span></div><div class="score-wrap"><span class="score" id="score">—</span><span class="outof">/ 100</span></div><div class="score-caption">AI-like pattern score · not a probability</div><div class="meter"><span id="bar"></span></div><div class="verdict" id="status">Ready when you are</div><p class="summary" id="summary">Add a snippet to reveal its stylistic signals. Nothing is sent to a server.</p><div class="signals-title"><span>Detected signals</span><span id="signalCount">—</span></div><div id="signals" class="empty">Your report will appear here.</div></aside>
 </section>
 <div class="disclaimer"><b>✳</b><div><strong>Read the score, not into it.</strong> This experimental tool detects a small set of stylistic patterns; it cannot establish who wrote code. Human and AI-written code overlap heavily, and short snippets are especially unreliable. Never use this score for hiring, grading or other high-stakes decisions.</div></div>
 <footer class="footer"><span>AIORNOT — CODE SIGNAL LAB</span><span>YOUR CODE STAYS YOURS · 2026</span></footer>
 </main>
+<script src="./analyzer.js"></script>
 <script>
 const $=id=>document.getElementById(id),code=$('code');
+let lastReport=null;
 function updateCount(){const s=code.value;$('count').textContent=s.split(/\r?\n/).length+' lines · '+s.length+' characters'}
-code.addEventListener('input',updateCount);
-function analyze(){const source=code.value;if(source.trim().length<80){$('status').textContent='A little more context';$('summary').textContent='Paste at least 80 characters for a useful scan.';return}
-const lines=source.split(/\r?\n/),nonempty=lines.filter(x=>x.trim()),comments=lines.filter(x=>/^\s*(\/\/|#|\/\*|\*)/.test(x)),signals=[];
-const add=(title,detail,points)=>signals.push({title,detail,points});
-const generic=(source.match(/\b(data|result|response|processData|handleClick|fetchData|item|value|temp|utils|helper)\b/g)||[]).length;
-const prose=(source.match(/\b(Initialize|Retrieve|Execute|Process|This function|This method|The following|Returns? the|Creates? a)\b/gi)||[]).length;
-const duplicates=nonempty.length-new Set(nonempty.map(x=>x.trim())).size;
-const avg=nonempty.reduce((v,x)=>v+x.trim().length,0)/Math.max(nonempty.length,1);
-const variance=nonempty.reduce((v,x)=>v+(x.trim().length-avg)**2,0)/Math.max(nonempty.length,1);
-const longComments=comments.filter(x=>x.length>100).length;
-const todos=(source.match(/\b(TODO|FIXME|placeholder)\b/gi)||[]).length;
-const broadCatch=(source.match(/try\s*\{[\s\S]{0,80}catch\s*\([^)]*\)\s*\{\s*console\./g)||[]).length;
-if(generic>=5)add('Generic naming density',generic+' common or generic identifiers appear in the snippet.',Math.min(14,generic*2));
-if(prose>=2)add('Explanatory prose patterns',prose+' tutorial-style phrases were detected.',Math.min(16,prose*5));
-if(longComments>=2)add('Long comment blocks',longComments+' unusually long comment lines.',8);
-if(nonempty.length>12&&variance<90)add('Uniform line structure','Line lengths are unusually consistent.',8);
-if(duplicates>=3)add('Repeated code patterns',duplicates+' duplicate non-empty lines.',Math.min(12,duplicates*2));
-if(broadCatch)add('Generic error handling','A broad catch-and-log pattern was detected.',6);
-if(todos)add('Placeholder markers',todos+' TODO/FIXME/placeholder markers.',4);
-if(comments.length>5&&comments.length/lines.length>.28)add('High comment density','Comments make up a relatively large share of the snippet.',6);
-if(nonempty.length<15)add('Small sample size','Short snippets provide weak stylistic evidence.',0);
-if(!signals.length)add('No strong heuristic signals','No patterns from this limited rule set. This does not prove human authorship.',0);
-const score=Math.min(100,signals.reduce((sum,x)=>sum+x.points,0)),positive=signals.filter(x=>x.points>0).length;
-$('score').textContent=score;$('bar').style.width=score+'%';
-$('status').textContent=score>=55?'Several AI-like signals':score>=25?'Some AI-like signals':'Few AI-like signals';
-$('summary').textContent='Found '+positive+' scored signals. The score is a count of pattern matches, not the probability that AI wrote this.';
-$('signalCount').textContent=signals.length+' FOUND';
-$('signals').className='';
-$('signals').innerHTML=signals.map(x=>'<div class="signal"><div class="signal-line"><span>'+x.title+'</span><span class="points">+'+x.points+'</span></div><small>'+x.detail+'</small></div>').join('');
-}
+function resetReport(){lastReport=null;$('score').textContent='—';$('bar').style.width='0';$('status').textContent='Ready when you are';$('summary').textContent='Add a snippet to reveal its stylistic signals. Nothing is sent to a server.';$('signalCount').textContent='—';$('signals').className='empty';$('signals').textContent='Your report will appear here.';$('quality').textContent='EXPLAINABLE SCAN';$('export').disabled=true}
+function renderSignals(signals){const root=$('signals');root.replaceChildren();root.className='';for(const signal of signals){const row=document.createElement('div');row.className='signal';const line=document.createElement('div');line.className='signal-line';const title=document.createElement('span');title.textContent=signal.title;const points=document.createElement('span');points.className='points';points.textContent='+'+signal.points;line.append(title,points);const detail=document.createElement('small');detail.textContent=signal.detail;row.append(line,detail);root.append(row)}}
+function analyze(){const source=code.value;if(source.trim().length<80){resetReport();$('status').textContent='A little more context';$('summary').textContent='Paste at least 80 characters for a useful scan.';return}try{const report=window.CodeSignalAnalyzer.analyzeCode(source);lastReport=report;$('score').textContent=report.score===null?'—':report.score;$('bar').style.width=(report.score??0)+'%';$('status').textContent=report.score===null?'Insufficient sample':report.score>=45?'Several stylistic signals':report.score>=20?'Some stylistic signals':'Few stylistic signals';$('summary').textContent=report.summary+' Language: '+report.language+'. Sample confidence: '+report.confidence+'.';$('quality').textContent=report.confidence.toUpperCase()+' CONFIDENCE';$('signalCount').textContent=report.signals.length+' FOUND';renderSignals(report.signals);$('export').disabled=false}catch(error){resetReport();$('status').textContent='Could not analyze this input';$('summary').textContent=error.message}}
 $('run').addEventListener('click',analyze);
-$('sample').addEventListener('click',()=>{code.value='// Initialize the application configuration\n// The following function processes the provided user data.\nfunction processData(data) {\n  try {\n    const result = data.map((item) => {\n      return { value: item.value, status: "processed" };\n    });\n    return result;\n  } catch (error) {\n    console.error("An error occurred while processing data:", error);\n    throw error;\n  }\n}\n';updateCount();analyze()});
-$('clear').addEventListener('click',()=>{code.value='';updateCount();$('score').textContent='—';$('bar').style.width='0';$('status').textContent='Ready when you are';$('summary').textContent='Add a snippet to reveal its stylistic signals. Nothing is sent to a server.';$('signalCount').textContent='—';$('signals').className='empty';$('signals').textContent='Your report will appear here.'});
+$('sample').addEventListener('click',()=>{code.value='// Initialize the application configuration\n// The following function processes the provided user data.\nfunction processData(data) {\n  try {\n    const result = data.map((item) => {\n      return { value: item.value, status: "processed" };\n    });\n    return result;\n  } catch (error) {\n    console.error("An error occurred while processing data:", error);\n    throw error;\n  }\n}\n'.repeat(3);updateCount();analyze()});
+$('clear').addEventListener('click',()=>{code.value='';updateCount();resetReport()});
+$('upload').addEventListener('click',()=>$('file').click());
+$('file').addEventListener('change',async event=>{const file=event.target.files?.[0];if(!file)return;if(file.size>100000){$('status').textContent='File is too large';$('summary').textContent='The browser-only analyzer accepts files up to 100 KB.';event.target.value='';return}try{code.value=await file.text();updateCount();analyze()}catch{$('status').textContent='Could not read this file'}finally{event.target.value=''}});
+$('export').addEventListener('click',()=>{if(!lastReport)return;const blob=new Blob([JSON.stringify({createdAt:new Date().toISOString(),report:lastReport},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='aiornot-report.json';link.click();URL.revokeObjectURL(url)});
 updateCount();
 </script>
 </body></html>
